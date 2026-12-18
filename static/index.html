@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SaveIt — Medya İndirici</title>
+<style>
+  :root {
+    --bg: #f6f6f9; --surface: #ffffff; --surface-2: #f0f0f5; --text: #16161d; --muted: #6b6b7b;
+    --border: #e4e4ec; --accent: #6d4aff; --accent-text: #fff; --accent-soft: #ece7ff;
+    --error-bg: #fdecec; --error: #b42318; --ok: #157f3c;
+    --shadow: 0 8px 30px rgba(20, 20, 40, .07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f0f14; --surface: #1a1a22; --surface-2: #22222c; --text: #f1f1f5; --muted: #9a9aab;
+      --border: #2a2a36; --accent: #8b70ff; --accent-soft: #2a2347; --error-bg: #3a1717; --error: #ff8a80; --ok: #5fd38a;
+      --shadow: 0 8px 30px rgba(0, 0, 0, .35); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 48px 16px 120px; }
+  h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.15; margin: 0 0 8px; letter-spacing: -.02em; }
+  .lead { color: var(--muted); margin: 0 0 20px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
+  .chip { font-size: 12px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 99px; color: var(--muted); background: var(--surface); }
+
+  form { display: flex; gap: 8px; align-items: flex-end; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 6px; box-shadow: var(--shadow); }
+  textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text);
+    font: inherit; padding: 11px 12px; resize: none; height: 46px; max-height: 160px; line-height: 1.5; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 4px 0; }
+  button, .btn { border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-text);
+    font: inherit; font-weight: 600; padding: 11px 18px; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  .ghost { background: transparent; color: var(--muted); }
+  .ghost:hover { color: var(--text); }
+  .secondary { background: var(--surface-2); color: var(--text); }
+
+  .queue { margin-top: 28px; display: flex; flex-direction: column; gap: 14px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 16px; border: 1px dashed var(--border); border-radius: 14px; }
+  .link { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .link-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; }
+  .link-info { flex: 1; min-width: 0; }
+  .link-title { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pbadge { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+  .link-url { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .status.err { color: var(--error); }
+  .icon-btn { background: transparent; color: var(--muted); padding: 6px 10px; font-size: 18px; line-height: 1; }
+  .icon-btn:hover { color: var(--text); background: var(--surface-2); }
+  .link-error { margin: 0 16px 14px; padding: 10px 12px; border-radius: 10px; background: var(--error-bg); color: var(--error); font-size: 14px; }
+  .link-tools { display: flex; align-items: center; gap: 12px; padding: 0 16px 10px; font-size: 14px; color: var(--muted); }
+  .link-tools label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .retry { background: transparent; color: var(--accent); padding: 0; font-weight: 600; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; padding: 0 16px 16px; }
+  .media { position: relative; border-radius: 10px; overflow: hidden; background: var(--surface-2); aspect-ratio: 4 / 5;
+    border: 2px solid transparent; cursor: pointer; }
+  .media.sel { border-color: var(--accent); }
+  .media img, .media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .media .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 28px; }
+  .media input { position: absolute; top: 8px; left: 8px; width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+  .media .badge { position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,.62); color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 6px; }
+  .media .dl { position: absolute; top: 6px; right: 6px; padding: 5px 9px; font-size: 13px; border-radius: 8px; background: rgba(0,0,0,.62); color: #fff; }
+  .media .dl:hover { background: var(--accent); }
+
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border);
+    box-shadow: 0 -8px 30px rgba(0,0,0,.08); }
+  .bar-in { max-width: 900px; margin: 0 auto; padding: 12px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .bar-info { flex: 1; min-width: 160px; font-size: 14px; color: var(--muted); }
+  .bar-info strong { color: var(--text); }
+  .spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 560px) {
+    form { flex-wrap: wrap; } form button { flex: 1; }
+    .bar-in > button { flex: 1; }
+    .grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Video, Reels ve fotoğraf indir</h1>
+  <p class="lead">Linkleri tek tek ya da hepsini birden ekle, istediklerini seç, tek ZIP olarak indir.</p>
+  <div class="chips" id="chips"></div>
+
+  <form id="form">
+    <textarea id="url" rows="1" autocomplete="off" spellcheck="false"
+              placeholder="Link yapıştır… (birden fazla link için her birini yeni satıra yaz)"></textarea>
+    <button type="button" class="ghost" id="paste">Yapıştır</button>
+    <button type="submit">Ekle</button>
+  </form>
+  <p class="hint">Enter ile ekle · Shift+Enter yeni satır. Eklenen linkler arka planda otomatik çözülür.</p>
+
+  <section class="queue" id="queue"></section>
+
+  <footer>Yalnızca herkese açık içerikler ve kendi içeriğin ya da indirme iznin olan medya için kullan.</footer>
+</main>
+
+<div class="bar" id="bar" hidden>
+  <div class="bar-in">
+    <div class="bar-info" id="barInfo"></div>
+    <button class="ghost" id="clear">Temizle</button>
+    <button class="secondary" id="each">Tek tek indir</button>
+    <button id="zip">ZIP olarak indir</button>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const STORE_KEY = "saveit.links";
+const CONCURRENCY = 2;
+const links = [];          // {id, url, status, data, error, selected:Set, el}
+let busy = false;
+
+// ---------------------------------------------------------------- platforms
+fetch("/api/platforms").then((r) => r.json()).then((list) => {
+  $("chips").replaceChildren(...list.map((p) => Object.assign(document.createElement("span"), { className: "chip", textContent: p.name })));
+}).catch(() => {});
+
+// ---------------------------------------------------------------- input
+const input = $("url");
+const autosize = () => { input.style.height = "46px"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; };
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); }
+});
+$("paste").onclick = async () => {
+  try { input.value = (input.value ? input.value + "\n" : "") + (await navigator.clipboard.readText()).trim(); autosize(); input.focus(); }
+  catch {
+    // http üzerinden (telefon) pano okuma engelli: kullanıcı kendisi yapıştırsın
+    input.focus();
+    input.placeholder = "Kutuya uzun basıp Yapıştır'ı seç, sonra Ekle'ye bas";
+  }
+};
+// crypto.randomUUID yalnızca güvenli bağlantıda (https/localhost) var; telefondan http ile gelince yedek
+const newId = () => (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  const found = input.value.match(/(https?:\/\/[^\s<>"']+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+\/[^\s<>"']*)/gi) || [];
+  found.forEach(addLink);
+  input.value = ""; autosize();
+};
+
+function addLink(raw) {
+  let url = raw.trim().replace(/[),.]+$/, "");
+  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  if (links.some((l) => l.url === url)) return;
+  const link = { id: newId(), url, status: "pending", data: null, error: null, selected: new Set() };
+  links.unshift(link);
+  link.el = document.createElement("article");
+  link.el.className = "link";
+  $("queue").prepend(link.el);
+  renderLink(link); save(); renderBar(); pump();
+}
+
+function removeLink(link) {
+  links.splice(links.indexOf(link), 1);
+  link.el.remove(); save(); renderBar(); renderEmpty();
+}
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(links.map((l) => l.url).reverse())); } catch {}
+}
+
+// ---------------------------------------------------------------- resolving
+function pump() {
+  const running = links.filter((l) => l.status === "loading").length;
+  const next = links.filter((l) => l.status === "pending").reverse(); // eklenme sırasıyla
+  next.slice(0, Math.max(0, CONCURRENCY - running)).forEach(resolveLink);
+}
+
+async function resolveLink(link) {
+  link.status = "loading"; link.error = null; renderLink(link);
+  try {
+    const res = await fetch("/api/resolve", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: link.url }),
+    });
+    const data = await res.json().catch(() => ({ error: "Sunucudan geçersiz yanıt geldi." }));
+    if (!res.ok) throw new Error(data.error || "Bir hata oluştu.");
+    link.data = data; link.status = "ready";
+    link.selected = new Set(data.items.map((it) => it.token));
+  } catch (err) {
+    link.status = "error"; link.error = err.message === "Failed to fetch" ? "Sunucuya ulaşılamadı." : err.message;
+  }
+  if (!links.includes(link)) return;
+  renderLink(link); renderBar(); pump();
+}
+
+// ---------------------------------------------------------------- rendering
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c != null));
+  return node;
+}
+
+function renderLink(link) {
+  const d = link.data;
+  const statusEl =
+    link.status === "loading" || link.status === "pending"
+      ? el("span", { className: "status" }, el("span", { className: "spinner" }), link.status === "loading" ? "Çözülüyor…" : "Sırada")
+      : link.status === "error"
+      ? el("span", { className: "status err" }, "Hata")
+      : el("span", { className: "status" }, `${d.items.length} medya`);
+
+  const title = el("div", { className: "link-title" },
+    d ? el("span", { className: "pbadge", textContent: d.platform_name }) : null,
+    d ? el("span", { textContent: d.author || "" }) : null,
+    statusEl);
+  const remove = el("button", { className: "icon-btn", title: "Kaldır", textContent: "×", onclick: () => removeLink(link) });
+  const head = el("div", { className: "link-head" },
+    el("div", { className: "link-info" }, title, el("div", { className: "link-url", textContent: d?.title || link.url, title: link.url })),
+    remove);
+
+  const parts = [head];
+  if (link.status === "error") {
+    parts.push(el("div", { className: "link-error" }, link.error + " ",
+      el("button", { className: "retry", textContent: "Tekrar dene", onclick: () => { link.status = "pending"; pump(); } })));
+  }
+  if (link.status === "ready") {
+    if (d.items.length > 1) {
+      const all = el("input", { type: "checkbox", checked: link.selected.size === d.items.length,
+        indeterminate: link.selected.size > 0 && link.selected.size < d.items.length });
+      all.onchange = () => {
+        link.selected = all.checked ? new Set(d.items.map((it) => it.token)) : new Set();
+        renderLink(link); renderBar();
+      };
+      parts.push(el("div", { className: "link-tools" }, el("label", {}, all, `Tümünü seç (${link.selected.size}/${d.items.length})`)));
+    }
+    parts.push(el("div", { className: "grid" }, ...d.items.map((it) => mediaTile(link, it))));
+  }
+  link.el.replaceChildren(...parts);
+  renderEmpty();
+}
+
+function mediaTile(link, it) {
+  const sel = link.selected.has(it.token);
+  const tile = el("div", { className: "media" + (sel ? " sel" : ""), title: it.filename });
+  if (it.thumb) {
+    const img = el("img", { loading: "lazy", alt: it.label, src: `/api/media/${it.thumb}` });
+    img.onerror = () => img.replaceWith(placeholder(it));
+    tile.append(img);
+  } else {
+    tile.append(placeholder(it));
+  }
+  const box = el("input", { type: "checkbox", checked: sel, title: "Seç" });
+  const toggle = () => {
+    link.selected.has(it.token) ? link.selected.delete(it.token) : link.selected.add(it.token);
+    renderLink(link); renderBar();
+  };
+  box.onclick = (e) => { e.stopPropagation(); toggle(); };
+  tile.onclick = toggle;
+  const dl = el("a", { className: "dl", href: `/api/media/${it.token}?dl=1`, download: it.filename, title: "Sadece bunu indir", textContent: "↓" });
+  dl.onclick = (e) => e.stopPropagation();
+  tile.append(box, dl, el("span", { className: "badge", textContent: `${it.label} · ${it.ext.toUpperCase()}` }));
+  return tile;
+}
+
+function placeholder(it) {
+  return el("div", { className: "ph", textContent: it.type === "video" ? "▶" : it.type === "audio" ? "♪" : "🖼" });
+}
+
+function renderEmpty() {
+  const q = $("queue");
+  const empty = q.querySelector(".empty");
+  if (!links.length && !empty) q.append(el("div", { className: "empty", textContent: "Henüz link eklenmedi. Yukarıya bir ya da daha fazla link yapıştır." }));
+  if (links.length && empty) empty.remove();
+}
+
+function selectedItems() {
+  return links.filter((l) => l.status === "ready").flatMap((l) => l.data.items.filter((it) => l.selected.has(it.token)));
+}
+
+function renderBar(msg) {
+  $("bar").hidden = !links.length;
+  const sel = selectedItems();
+  const loading = links.filter((l) => l.status === "loading" || l.status === "pending").length;
+  const errors = links.filter((l) => l.status === "error").length;
+  if (msg) {
+    $("barInfo").replaceChildren(el("span", { className: "status" }, el("span", { className: "spinner" }), msg));
+  } else {
+    const info = [el("strong", { textContent: `${sel.length} medya seçili` }), ` · ${links.length} link`];
+    if (loading) info.push(` · ${loading} çözülüyor`);
+    if (errors) info.push(` · ${errors} hatalı`);
+    $("barInfo").replaceChildren(...info);
+  }
+  $("zip").disabled = busy || !sel.length;
+  $("each").disabled = busy || !sel.length;
+  $("clear").disabled = busy;
+}
+
+// ---------------------------------------------------------------- bulk download
+$("zip").onclick = async () => {
+  const items = selectedItems();
+  busy = true; renderBar(`ZIP hazırlanıyor (${items.length} dosya)… videolar birleştiriliyorsa biraz sürebilir`);
+  try {
+    const res = await fetch("/api/zip", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tokens: items.map((it) => it.token) }),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "ZIP oluşturulamadı.");
+    const total = +res.headers.get("Content-Length") || 0;
+    const reader = res.body.getReader();
+    const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      renderBar(`İndiriliyor… ${(got / 1048576).toFixed(1)} MB${total ? ` / ${(total / 1048576).toFixed(1)} MB` : ""}`);
+    }
+    const name = (res.headers.get("Content-Disposition") || "").match(/filename="?([^";]+)"?/)?.[1] || "saveit.zip";
+    const url = URL.createObjectURL(new Blob(chunks, { type: "application/zip" }));
+    el("a", { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const failed = +res.headers.get("X-Failed-Count") || 0;
+    if (failed) alert(`${failed} dosya indirilemedi; ayrıntılar ZIP içindeki HATALAR.txt dosyasında.`);
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    busy = false; renderBar();
+  }
+};
+
+$("each").onclick = async () => {
+  const items = selectedItems();
+  busy = true;
+  for (const [i, it] of items.entries()) {
+    renderBar(`İndirme başlatılıyor ${i + 1}/${items.length}`);
+    el("a", { href: `/api/media/${it.token}?dl=1`, download: it.filename }).click();
+    await new Promise((r) => setTimeout(r, 900));
+  }
+  busy = false; renderBar();
+};
+
+$("clear").onclick = () => {
+  if (!confirm("Tüm linkler listeden kaldırılsın mı?")) return;
+  [...links].forEach(removeLink);
+};
+
+// ---------------------------------------------------------------- restore
+try { (JSON.parse(localStorage.getItem(STORE_KEY)) || []).forEach(addLink); } catch {}
+renderEmpty(); renderBar();
+</script>
+</body>
+</html>
